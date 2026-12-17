@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Đọc nhóm Zalo</title>
+<style>
+  :root { --line:#e3e6ea; --blue:#0068ff; --muted:#667085; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 system-ui,sans-serif; background:#f5f6f8; color:#1d2129; }
+  header { display:flex; gap:12px; align-items:center; padding:10px 16px; background:#fff; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  h1 { font-size:16px; margin:0; }
+  nav button.on { background:var(--blue); color:#fff; border-color:var(--blue); }
+  button { font:inherit; padding:5px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+  button.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  input,textarea,select { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; width:100%; }
+  main { padding:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:12px; }
+  #login { max-width:420px; margin:40px auto; text-align:center; }
+  #qr { width:260px; height:260px; margin:12px auto; display:block; }
+  .split { display:grid; grid-template-columns:300px 1fr; gap:12px; }
+  @media (max-width:700px) { .split { grid-template-columns:1fr; } }
+  .scroll { max-height:70vh; overflow:auto; }
+  #pinBox { background:#fff8e6; border:1px solid #f2d98a; border-radius:6px; padding:6px 10px; margin:8px 0; }
+  #pins { max-height:25vh; overflow:auto; }
+  .group { display:flex; gap:8px; padding:6px; border-radius:6px; align-items:center; cursor:pointer; }
+  .group input { width:auto; }
+  .group.on { background:#e8f0ff; }
+  .msg { padding:6px 0; border-bottom:1px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .muted, .msg small { color:var(--muted); }
+  .tablewrap { overflow:auto; max-height:70vh; }
+  .filterbar { display:flex; gap:8px; align-items:center; margin:8px 0; flex-wrap:wrap; }
+  .filterbar input { max-width:360px; }
+  thead { position:sticky; top:0; background:#fff; }
+  thead select, thead input { min-width:90px; max-width:220px; font-weight:400; }
+  table { border-collapse:collapse; width:100%; background:#fff; }
+  th,td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; min-width:90px; }
+  label { display:block; margin:10px 0 4px; font-weight:600; }
+  [hidden] { display:none !important; }
+</style>
+<header>
+  <h1>Đọc nhóm Zalo</h1>
+  <span class="muted">chỉ đọc, không trả lời</span>
+  <span id="status"></span>
+  <nav id="nav" hidden>
+    <button data-tab="msgs" class="on">Tin nhắn</button>
+    <button data-tab="data">Dữ liệu</button>
+    <button data-tab="compare">So sánh giá</button>
+    <button data-tab="rooms">Dữ liệu phòng</button>
+    <button data-tab="products">Bảng giá ghim</button>
+    <button data-tab="config">Cài đặt</button>
+  </nav>
+  <span style="flex:1"></span>
+  <select id="days" style="width:auto" aria-label="Số ngày đồng bộ" hidden><option value="3">3 ngày</option><option value="7" selected>7 ngày</option><option value="14">14 ngày</option><option value="30">30 ngày</option></select>
+  <button id="sync" hidden>Đồng bộ từ điện thoại</button>
+  <button id="analyze" class="primary" hidden>Phân tích &amp; lưu Sheet</button>
+  <button id="reconnect" hidden>Kết nối lại</button>
+  <button id="logout" hidden>Đăng xuất</button>
+</header>
+<main>
+  <div id="job" class="muted"></div>
+  <section id="login" class="card" hidden>
+    <p id="loginText">Đăng nhập Zalo bằng mã QR</p>
+    <img id="qr" alt="Mã QR đăng nhập Zalo" hidden>
+    <button id="loginBtn" class="primary">Tạo mã QR</button>
+  </section>
+  <section id="msgs" class="split" hidden>
+    <div class="card">
+      <input id="search" placeholder="Tìm nhóm…">
+      <p class="muted">Tick để theo dõi. Chỉ nhóm được tick mới được lưu tin.</p>
+      <div id="groups" class="scroll"></div>
+      <button id="reload">Tải lại danh sách</button>
+    </div>
+    <div class="card"><b id="groupName">Chọn một nhóm</b> <button id="load" hidden>Tải tin cũ &amp; tin ghim</button> <span id="loadInfo" class="muted"></span><details id="pinBox" hidden open><summary id="pinCount"></summary><div id="pins"></div></details><div id="messages" class="scroll"></div></div>
+  </section>
+  <section id="data" hidden>
+    <p><a href="/api/export.csv">Tải CSV</a></p>
+    <div class="filterbar" id="recordsFilter"></div>
+    <div class="tablewrap"><table id="records"></table></div>
+  </section>
+  <section id="products" hidden>
+    <p>
+      <button id="runProducts" class="primary">Đọc các sheet ghim bằng Claude</button>
+      <button id="stopProducts">Dừng</button>
+      <a href="/api/products.csv">Tải CSV</a>
+    </p>
+    <p id="productInfo" class="muted"></p>
+    <div class="filterbar" id="productRowsFilter"></div>
+    <div class="tablewrap"><table id="productRows"></table></div>
+  </section>
+  <section id="rooms" hidden>
+    <p>
+      <button id="runRooms" class="primary">Cập nhật từ tin nhắn</button>
+      <a href="/api/rooms.csv">Tải CSV</a>
+    </p>
+    <p id="roomInfo" class="muted"></p>
+    <div class="filterbar" id="roomRowsFilter"></div>
+    <div class="tablewrap"><table id="roomRows"></table></div>
+  </section>
+  <section id="compare" hidden>
+    <p>
+      <button id="runCompare" class="primary">So giá khách sạn trùng</button>
+      <a href="/api/report.xlsx">Tải Excel tổng hợp</a>
+    </p>
+    <p id="compareInfo" class="muted"></p>
+    <div class="filterbar" id="compareRowsFilter"></div>
+    <div class="tablewrap"><table id="compareRows"></table></div>
+  </section>
+  <section id="config" class="card" hidden>
+    <label for="instruction">Claude cần trích xuất gì</label>
+    <textarea id="instruction" rows="4"></textarea>
+    <label for="columns">Các cột (mỗi dòng: ten_cot: mô tả)</label>
+    <textarea id="columns" rows="10"></textarea>
+    <label for="model">Model Claude</label>
+    <input id="model">
+    <label for="autoMinutes">Tự phân tích mỗi N phút (0 = tắt)</label>
+    <input id="autoMinutes" type="number" min="0">
+    <label for="sheetUrl">URL Apps Script Web App (xem apps_script.gs)</label>
+    <input id="sheetUrl" placeholder="https://script.google.com/macros/s/…/exec">
+    <label for="sheetToken">Mã bí mật</label>
+    <input id="sheetToken" type="password" autocomplete="off">
+    <p><button id="save" class="primary">Lưu</button> <span id="saved"></span></p>
+  </section>
+</main>
+<script src="/app.js"></script>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "zalo-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Đọc tin nhắn nhóm Zalo (chỉ đọc), phân tích bằng Claude CLI và lưu vào Google Sheet.",
+  "main": "web.js",
+  "scripts": {
+    "start": "node web.js",
+    "test": "node --test ../test/*.test.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "fflate": "^0.8.4",
+    "zca-js": "^2.2.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

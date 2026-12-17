@@ -1,0 +1,6 @@
+node_modules/
+.env
+zalo_bridge/zalo_session.json
+zalo_bridge/zalo_qr.png
+data/
+.DS_Store
